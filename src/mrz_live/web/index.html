@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mrz-live</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d9de, #3a4048); --soft: light-dark(#5a636e, #a3adb8); --warn: light-dark(#fff0c2, #57430a); }
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 0 auto; padding: 20px; max-width: 1040px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  main { display: grid; gap: 24px; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  /* only the middle 72 % of the frame is read, so only that part is shown */
+  .view { background: #000; overflow: hidden; border-radius: 8px; aspect-ratio: 16 / 9; }
+  video { width: 100%; height: 100%; object-fit: contain; transform: scale(1.389); display: block; }
+  #status { font-weight: 600; min-height: 1.5em; margin: 12px 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, select { font: inherit; padding: 6px 12px; max-width: 100%; }
+  dl { margin: 0; }
+  dl div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  dt { color: var(--soft); } dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+  .uncertain { background: var(--warn); }
+  small, small a { color: var(--soft); }
+  footer { margin-top: 24px; }
+</style>
+<h1>mrz-live</h1>
+<main>
+  <section>
+    <div class="view"><video id="video" autoplay playsinline muted aria-label="Camera"></video></div>
+    <p id="status" role="status"></p>
+    <div class="row">
+      <button id="toggle"></button><button id="capture"></button><button id="clear"></button>
+      <select id="camera" aria-label="Camera" hidden></select>
+    </div>
+  </section>
+  <section><dl id="fields"></dl><p><small id="note"></small></p></section>
+</main>
+<footer><small>mrz-live · <a href="https://ereglisistek.com.tr" target="_blank" rel="noopener">SİSTEK Bilişim ve Güvenlik</a></small></footer>
+<script type="module">
+import { MrzScanner } from './mrz-live.js';
+
+const EN = {
+  starting: 'Opening the camera… allow it if the browser asks.', ready: 'Hold the MRZ (the <<< lines) in front of the camera.',
+  reading: 'Reading…', not_sharp: 'Not sharp. Hold it 20-30 cm away…', read: 'Read. Show the next document.',
+  unreadable: 'Not readable. Hold it flat, 20-30 cm away, without glare.', camera_lost: 'The camera was disconnected.', stopped: 'Camera off.',
+  denied: 'Camera access is blocked. Allow it in the address bar.', none: 'No camera found.', failed: 'The camera could not be opened. Another program may be using it.',
+  start: 'Start', stop: 'Stop', capture: 'Read now', clear: 'Clear', note: 'Highlighted fields had a letter that could not be read with certainty. Compare them with the document.',
+  surname: 'Surname', given_names: 'Given names', document_number: 'Document no.', national_id: 'National ID', birth_date: 'Date of birth',
+  sex: 'Sex', nationality: 'Nationality', issuer: 'Issued by', expiry_date: 'Expires',
+};
+const TR = {
+  starting: 'Kamera açılıyor… Tarayıcı sorarsa izin verin.', ready: 'MRZ tarafını (<<< satırları) kameranın önüne tutun.',
+  reading: 'Okunuyor…', not_sharp: 'Net değil. 20-30 cm uzakta tutun…', read: 'Okundu. Sıradaki belgeyi gösterin.',
+  unreadable: 'Okunamadı. 20-30 cm uzakta, düz ve parlamasız tutun.', camera_lost: 'Kamera bağlantısı koptu.', stopped: 'Kamera kapalı.',
+  denied: 'Kamera izni kapalı. Adres çubuğundan açın.', none: 'Kamera bulunamadı.', failed: 'Kamera açılamadı. Başka programda açık olabilir.',
+  start: 'Başlat', stop: 'Durdur', capture: 'Şimdi oku', clear: 'Temizle', note: 'Renkli alanlarda kesin okunamayan harf var. Belgeyle karşılaştırın.',
+  surname: 'Soyad', given_names: 'Ad', document_number: 'Belge no', national_id: 'Kimlik no', birth_date: 'Doğum tarihi',
+  sex: 'Cinsiyet', nationality: 'Uyruk', issuer: 'Veren ülke', expiry_date: 'Geçerlilik',
+};
+const tr = navigator.language.startsWith('tr'), text = tr ? TR : EN;
+document.documentElement.lang = tr ? 'tr' : 'en';
+const $ = (id) => document.getElementById(id);
+for (const id of ['capture', 'clear', 'note']) $(id).textContent = text[id];
+
+let audio;
+function beep() {
+  audio ||= new AudioContext();
+  audio.resume();                                    // browsers allow sound after the first click on the page
+  const tone = audio.createOscillator(), volume = audio.createGain(), t = audio.currentTime;
+  tone.frequency.value = 1180;
+  volume.gain.setValueAtTime(0.5, t); volume.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+  tone.connect(volume).connect(audio.destination); tone.start(t); tone.stop(t + 0.25);
+}
+
+function show(result) {
+  $('fields').replaceChildren(...['surname', 'given_names', 'document_number', 'national_id', 'birth_date', 'sex', 'nationality', 'issuer', 'expiry_date'].map((name) => {
+    const row = document.createElement('div'), key = document.createElement('dt'), value = document.createElement('dd');
+    key.textContent = text[name]; value.textContent = result?.[name] || '–';
+    row.classList.toggle('uncertain', !!result?.uncertain.includes(name));
+    row.append(key, value);
+    return row;
+  }));
+  $('note').hidden = !result?.uncertain.length;
+}
+
+// the box follows the camera's shape, so that what is visible is exactly what is read
+$('video').addEventListener('resize', (e) => { if (e.target.videoWidth) e.target.parentElement.style.aspectRatio = e.target.videoWidth / e.target.videoHeight; });
+
+const say = (code, message) => {
+  $('status').textContent = text[code] || message;
+  $('toggle').textContent = scanner.active ? text.stop : text.start;
+  if (code === 'unreadable') show(null);             // the previous person must not stay next to a new document
+};
+const scanner = new MrzScanner({
+  video: $('video'),
+  onRead(result, { update }) { show(result); if (!update) beep(); },
+  onStatus: say,
+});
+
+async function start(id) {
+  try {
+    await scanner.start(id);
+    const list = await scanner.cameras();
+    $('camera').replaceChildren(...list.map((x, i) => new Option(x.label || `Camera ${i + 1}`, x.deviceId, false, x.deviceId === scanner.deviceId)));
+    $('camera').hidden = list.length < 2;
+  } catch (e) { say({ NotAllowedError: 'denied', NotFoundError: 'none' }[e.name] || 'failed'); }
+}
+$('toggle').onclick = () => (scanner.active ? scanner.stop() : start());
+$('capture').onclick = () => { if (scanner.active) scanner.capture(); };
+$('clear').onclick = () => show(null);
+$('camera').onchange = (e) => start(e.target.value);
+show(null);
+start();
+</script>
+</html>

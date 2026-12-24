@@ -1,4 +1,4 @@
-// mrz-live: hands-free MRZ scanning from a live camera. No dependencies. MIT, https://github.com/sistekbilisim/mrz-live
+// mrz-live: hands-free MRZ scanning from a live camera. No dependencies. MIT, https://github.com/bbanazili/mrz-live
 //
 // The video is watched in the browser; the reader is only asked when something in front of the camera moved. While a
 // document is coming in, the sharpest frames race each other and the first certain read wins.

@@ -19,7 +19,7 @@ The text recognition is done by [FastMRZ](https://github.com/sivakumar-mahalinga
 Python 3.10 or newer:
 
 ```
-pip install git+https://github.com/sistekbilisim/mrz-live
+pip install git+https://github.com/bbanazili/mrz-live
 mrz-live
 ```
 
@@ -121,7 +121,7 @@ The two pictures in `tests/data` are synthetic and carry the ICAO specimen text.
 - Ad, soyad, belge no, uyruk, veren ülke ya da cinsiyette emin olunmayan harf varsa alan `uncertain` olarak işaretlenir ve sayfada renkli görünür. Kontrol rakamı tutmayan okuma kabul edilmez.
 - T.C. kimlik numarası kendi algoritmasıyla denetlenir.
 
-Kurulum (Python 3.10+): `pip install git+https://github.com/sistekbilisim/mrz-live`, ardından `mrz-live`. Sayfa Türkçe tarayıcıda Türkçe açılır. Belgeyi 20-30 cm uzakta, düz ve parlamasız tutun.
+Kurulum (Python 3.10+): `pip install git+https://github.com/bbanazili/mrz-live`, ardından `mrz-live`. Sayfa Türkçe tarayıcıda Türkçe açılır. Belgeyi 20-30 cm uzakta, düz ve parlamasız tutun.
 
 Doğruluk ölçümü yalnız sentetik fotoğraflarla yapıldı (yukarıdaki tablo). Sonucu her zaman bir kişi belgeyle karşılaştırmalı. Okunan veri kişisel veridir, KVKK yükümlülükleri kullanana aittir.
 

@@ -21,7 +21,7 @@ classifiers = [
 dependencies = ["fastmrz==3.1.1", "numpy", "opencv-python-headless>=4.8"]
 
 [project.urls]
-Homepage = "https://github.com/sistekbilisim/mrz-live"
+Homepage = "https://github.com/bbanazili/mrz-live"
 Developer = "https://ereglisistek.com.tr"
 
 [project.scripts]

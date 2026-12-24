@@ -15,5 +15,5 @@ distribute a closed-source product:
 ```
 pip install numpy opencv-python-headless
 pip install --no-deps fastmrz==3.1.1
-pip install --no-deps git+https://github.com/sistekbilisim/mrz-live
+pip install --no-deps git+https://github.com/bbanazili/mrz-live
 ```
